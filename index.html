@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#070a22">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scanora">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Scanora – Scan &amp; Be Paperless</title>
 <meta name="claude:search" content="Scanora is a professional mobile document scanner and PDF toolkit laid out like a scanner app, with a bottom tab bar and a big camera button. The camera has Document, ID Card, Book, To Text (OCR) and QR modes, finds page edges automatically and crops and straightens them, with filters and shadow removal. Documents are kept in folders and can be opened, printed, password protected, saved to a chosen folder or sent through WhatsApp, Drive or Gmail, like CamScanner or OKEN Scanner.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -64,6 +69,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
  <button class="hero2" id="hScan"><span class="big" id="hScanIc"></span><span><b>Smart Scan</b><span>Page ke kinare khud pakad kar crop — ek ya kai pages</span></span></button>
  <div id="secWarn" style="display:none;margin:0 12px 12px;background:#fff4e5;color:#7a3e00;border-radius:14px;padding:12px 14px;font-size:13.5px"></div>
  <button class="draft" id="hDraft"><span id="hDraftT">Continue scan</span>Open →</button>
+ <button class="draft" id="hInstall" style="border-color:var(--pri)"><span><b>Scanora ko phone pe install karo</b><br><small style="color:var(--mut);font-weight:500">Home screen icon, full screen, offline bhi chalega</small></span>Install</button>
  <div class="blk"><h2>Quick tools</h2><div class="qgrid" id="quick"></div></div>
  <div class="blk"><h2>Recent<button class="more" id="hAll">See all</button></h2><div class="docs" id="recent"></div></div>
 </section>
@@ -1240,6 +1246,8 @@ function stTag(s){return s==='granted'?'<span class="st ok">Allowed</span>':s===
 function renderSettings(){
  var sel=function(id,opts,val){return '<select id="'+id+'">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===val?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'};
  $('#setList').innerHTML=
+  '<button class="srow" id="stInst"><span class="oi">'+ic('save')+'</span><div><b>Install as app</b><small>Home screen icon, offline</small></div>›</button>'+
+  '<button class="srow" id="stShareApp"><span class="oi">'+ic('share')+'</span><div><b>Share Scanora</b><small>Doston ko app ka link bhejo</small></div>›</button>'+
   '<button class="srow" id="stPerm"><span class="oi">'+ic('shield')+'</span><div><b>Permissions</b><small>Camera, storage</small></div>›</button>'+
   '<div class="srow"><span class="oi">'+ic('me')+'</span><div><b>Theme</b></div>'+sel('stTh',[['dark','Dark (navy)'],['light','Light'],['auto','Phone jaisa']],ST.theme)+'</div>'+
   '<div class="srow"><span class="oi">'+ic('auto')+'</span><div><b>Auto capture</b><small>Page sthir hote hi photo</small></div><button class="sw'+(ST.auto?' on':'')+'" id="stAuto" aria-label="Auto capture"></button></div>'+
@@ -1249,7 +1257,7 @@ function renderSettings(){
   '<div class="srow"><span class="oi">'+ic('text')+'</span><div><b>OCR language</b></div>'+sel('stL',[['eng','English'],['eng+hin','Hindi + English']],ST.lang)+'</div>'+
   '<div class="srow"><span class="oi">'+ic('id')+'</span><div><b>ID card real size</b><small>Photocopy jaisa asli size</small></div><button class="sw'+(ST.idReal?' on':'')+'" id="stId" aria-label="ID card real size"></button></div>'+
   '<button class="srow" id="stClear"><span class="oi" style="color:var(--bad)">'+ic('trash')+'</span><div><b>Delete all documents</b><small>Scanora ki saari files hatao</small></div>›</button>';
- $('#stPerm').onclick=function(){showPerms(false)};
+ $('#stPerm').onclick=function(){showPerms(false)};$('#stInst').onclick=installApp;$('#stShareApp').onclick=function(){var l='https://jiten198986.github.io/scanora/';if(navigator.share)navigator.share({title:'Scanora – Scan & Be Paperless',text:'Free document scanner aur PDF tools — Scanora (Created by LT & Prajit)',url:l}).catch(function(){});else{(navigator.clipboard?navigator.clipboard.writeText(l):Promise.reject()).then(function(){toast('Link copied')}).catch(function(){toast(l)})}};
  $('#stAuto').onclick=function(){ST.auto=!ST.auto;saveST();this.classList.toggle('on',ST.auto)};
  $('#stId').onclick=function(){ST.idReal=!ST.idReal;saveST();this.classList.toggle('on',ST.idReal)};
  $('#stTh').onchange=function(e){ST.theme=e.target.value;saveST();applyTheme()};$('#stF').onchange=function(e){ST.filter=e.target.value;saveST()};$('#stS').onchange=function(e){ST.size=e.target.value;saveST()};$('#stQ').onchange=function(e){ST.q=e.target.value;saveST()};$('#stL').onchange=function(e){ST.lang=e.target.value;saveST()};
@@ -1289,6 +1297,27 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&layers.leng
 window.addEventListener('beforeunload',function(e){if(D.pages.length){e.preventDefault();e.returnValue=''}});
 mcpP.then(function(m){if(m){var b=document.createElement('button');b.className='q';b.innerHTML='<i style="background:#0f9d58">'+ic('drive')+'</i>Drive';b.onclick=function(){drivePicker('scan',async function(fs){var pages=await filesToPages(fs);if(!pages.length)return;ensureDoc();var ph=pages.filter(function(p){return !p.fromPdf});if(ph.length)startCrop(ph,0,{done:function(){pages.forEach(function(p){D.pages.push(p)});openDoc()}});else{pages.forEach(function(p){D.pages.push(p)});openDoc()}})};$('#quick').appendChild(b)}});
 if(!window.isSecureContext&&!IN_FRAME){var sw=$('#secWarn');sw.style.display='block';sw.innerHTML='<b>Camera aur Share poori tarah chalane ke liye</b> app ko https link se kholo. Abhi phone ki file se khula hai, isliye live camera aur share list (WhatsApp, Gmail…) nahi khulegi. <a href="https://app.netlify.com/drop" target="_blank" rel="noopener" style="color:#7a3e00;font-weight:700">Free link banao →</a>'}
+
+/* ---------- install as app (PWA) ---------- */
+var deferredPrompt=null;
+var STANDALONE=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+var CAN_PWA=!IN_FRAME&&location.protocol==='https:';
+if(CAN_PWA&&'serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;showInstall()});
+window.addEventListener('appinstalled',function(){deferredPrompt=null;$('#hInstall').classList.remove('on');toast('Scanora install ho gaya ✓ — home screen dekho')});
+function showInstall(){var dis=false;try{dis=localStorage.getItem('scanora_noinst')==='1'}catch(e){}if(STANDALONE||!CAN_PWA||dis)return;if(deferredPrompt||IS_IOS)$('#hInstall').classList.add('on')}
+function installApp(){
+ if(STANDALONE){toast('Scanora pehle se app ki tarah khula hai ✓');return}
+ if(deferredPrompt){deferredPrompt.prompt();deferredPrompt.userChoice.then(function(c){if(c&&c.outcome==='accepted')$('#hInstall').classList.remove('on');deferredPrompt=null});return}
+ var link='https://jiten198986.github.io/scanora/';
+ var steps=!CAN_PWA?'<p>Install ke liye Scanora ko is link se kholo:</p><p><a href="'+link+'" target="_blank" rel="noopener">'+link+'</a></p>':IS_IOS?'<ol style="margin:0;padding-left:20px;line-height:2"><li><b>Safari</b> me Scanora kholo (Chrome me bhi chalega)</li><li>Neeche <b>Share</b> button (⬆️ wala dabba) dabao</li><li><b>Add to Home Screen</b> chuno</li><li><b>Add</b> dabao — Scanora ka icon home screen pe aa jayega</li></ol>':'<ol style="margin:0;padding-left:20px;line-height:2"><li>Chrome me upar <b>⋮</b> dabao</li><li><b>Install app</b> ya <b>Add to Home screen</b> chuno</li><li><b>Install</b> dabao</li></ol>';
+ sheet('<header><h3>Scanora install karo</h3><button class="ibt" id="inX" aria-label="Close">✕</button></header><div class="help">'+steps+'</div><p class="note">Install ke baad Scanora alag app ki tarah full screen khulega, aur internet ke bina bhi scan aur PDF banana chalega.</p><p class="note">Doosron ko dene ke liye bas ye link bhejo: <b>'+link+'</b></p><div class="row"><button class="btn g" id="inNo">Baad me</button><button class="btn b g" id="inCopy">'+ic('copy')+'Link copy</button></div>');
+ $('#inX').onclick=function(){closeSheet()};$('#inNo').onclick=function(){try{localStorage.setItem('scanora_noinst','1')}catch(e){}$('#hInstall').classList.remove('on');closeSheet()};
+ $('#inCopy').onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(function(){toast('Link copied')}).catch(function(){toast(link)})}}
+$('#hInstall').onclick=installApp;
+setTimeout(showInstall,1500);
+if(location.hash==='#scan')setTimeout(function(){openCamera('doc')},600);
+
 permState('camera').then(function(s){CAMSTATE=s});
 loadDocs();
 var seen=false;try{seen=localStorage.getItem('scanora_onb')==='1'}catch(e){}
